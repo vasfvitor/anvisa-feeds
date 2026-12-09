@@ -1,0 +1,53 @@
+# Manual probe: can a GitHub runner read the CMED price page and the xlsx lists it links?
+# The cmed job reads ANVISA's open-data CSV (dados.anvisa.gov.br), which lagged the CMED page by a
+# month in 2026-11/12 (CSV of 09/10 while the page linked the 09/11 lists). The page is on
+# www.gov.br, which reset GitHub runners' connections from 2026-11-21 to 12-01 (ans-feeds #2).
+# This run downloads nothing into the repo and publishes nothing: it prints, for the page and for the
+# first PMC list it links, curl's exit code, the HTTP status, the size and the Last-Modified.
+# Run it from Actions → sonda-cmed → Run workflow; read the summary. RUNBOOK.md, "Sonda da CMED".
+name: sonda-cmed
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe the CMED page and its PMC list
+        env:
+          PAGINA: https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos
+          UA: anvisa-feeds sonda-cmed (+https://github.com/vasfvitor/anvisa-feeds)
+        run: |
+          set -u
+          probe() {  # $1 label, $2 url, $3 output file
+            local rc=0 out
+            out=$(curl -sS -L --max-time 60 -A "$UA" -o "$3" -D "$RUNNER_TEMP/headers.txt" \
+              -w '%{http_code} %{size_download}' "$2" 2>"$RUNNER_TEMP/err.txt") || rc=$?
+            local lm
+            lm=$(grep -i '^last-modified:' "$RUNNER_TEMP/headers.txt" 2>/dev/null | tail -1 | cut -d' ' -f2- | tr -d '\r')
+            echo "| $1 | $rc | ${out:-–} | ${lm:-–} | $(head -c 120 "$RUNNER_TEMP/err.txt") |" >> "$GITHUB_STEP_SUMMARY"
+            echo "$1: curl exit $rc, http/bytes ${out:-none}, last-modified ${lm:-none} $(cat "$RUNNER_TEMP/err.txt")"
+          }
+          {
+            echo "| O quê | saída do curl | HTTP e bytes | Last-Modified | erro |"
+            echo "|---|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          probe "página da CMED" "$PAGINA" "$RUNNER_TEMP/pagina.html"
+          lista=$(grep -o -E 'href="[^"]*lista_pmc_[0-9]{8}[^"]*"' "$RUNNER_TEMP/pagina.html" 2>/dev/null \
+            | head -1 | sed -e 's/^href="//' -e 's/"$//')
+          case "$lista" in /*) lista="https://www.gov.br$lista" ;; esac   # the page links it either way
+          if [ -n "$lista" ]; then
+            echo "lista PMC na página: $lista"
+            probe "lista PMC ($(basename "$(dirname "$(dirname "$lista")")"))" "$lista" "$RUNNER_TEMP/lista.xlsx"
+            # an xlsx starts with PK (a zip); an HTML error page does not
+            if [ -s "$RUNNER_TEMP/lista.xlsx" ]; then
+              echo "assinatura do arquivo: $(head -c 2 "$RUNNER_TEMP/lista.xlsx" | od -An -c | tr -s ' ')"
+            fi
+          else
+            echo "| lista PMC | – | – | – | nenhum link lista_pmc na página |" >> "$GITHUB_STEP_SUMMARY"
+            echo "nenhum link lista_pmc_AAAAMMDD na página"
+          fi

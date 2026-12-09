@@ -25,6 +25,7 @@ Quem cria ou muda um alarme ou uma mensagem de erro atualiza este arquivo no mes
 | crawl / deploy | issue "O cmed/dados saiu sem os dados do anvisa-api" | [anvisa-api não foi lido](#anvisa-api-não-foi-lido) |
 | crawl / deploy | issue "Lista da CMED com N dias", `the CMED list is missing` | [Lista da CMED velha](#lista-da-cmed-velha) |
 | crawl / build, deploy | `no snapshots to build from`, `Traceback`, deploy | [Build ou deploy falhou](#build-ou-deploy-falhou) |
+| sonda-cmed | (manual, nunca vermelho por resposta ruim) | [Sonda da CMED](#sonda-da-cmed) |
 | ci | ruff, pytest, build | [Lint, formato ou testes](#lint-formato-ou-testes) |
 
 ## crawl
@@ -219,6 +220,8 @@ a causa ser resolvida.
   publicar outra.
 - **Agir ou esperar:** esperar. Se quiser conferir, a página da CMED é
   https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos.
+- **A página da CMED tem lista mais nova que o CSV?** É o CSV de dados abertos da ANVISA que está atrasado,
+  não o job. A [Sonda da CMED](#sonda-da-cmed) diz se um runner consegue ler a página.
 - **Pedir ajuda quando:** a CMED publicou uma lista nova e o job cmed não a pegou (ver as entradas
   acima).
 - **Vermelho, com `::error::the CMED list is missing`:** o site saiu sem lista da CMED nenhuma. Isso não
@@ -232,6 +235,26 @@ a causa ser resolvida.
 - **O que fazer:** rodar de novo com `build_only` marcado. Se for o deploy, ver o RUNBOOK do hub, "Deploy
   do Pages falhou".
 - **Pedir ajuda quando:** o build repetir o erro.
+
+## sonda-cmed
+
+### Sonda da CMED
+
+- **O que é:** um workflow manual (Actions → sonda-cmed → Run workflow). Não baixa nada para o repo nem
+  publica nada. Ele testa se um runner do GitHub consegue ler a página de preços da CMED
+  (https://www.gov.br/anvisa/pt-br/assuntos/medicamentos/cmed/precos) e a primeira lista PMC (xlsx) que
+  ela linka.
+- **Por que existe:** o job cmed lê o CSV de dados abertos da ANVISA, que ficou um mês atrás da página da
+  CMED em nov–dez de 2026 (CSV de 09/10 enquanto a página já tinha as listas de 09/11). A página fica no
+  www.gov.br, que recusou conexões dos runners de 21/11 a 01/12/2026 (issue #2 do ans-feeds).
+- **Como ler:** o resumo do run tem uma tabela com a saída do curl, o status HTTP, o tamanho e o
+  Last-Modified. Na lista, o log mostra também a assinatura do arquivo: `P K` é um xlsx de verdade.
+  - página e lista com saída 0, HTTP 200 e `P K`: o runner lê a página. Ler o xlsx no job cmed é possível
+    (mudança no código, pedir ajuda);
+  - saída 35 ou 56 (`Connection reset`): o www.gov.br recusa o runner, como em novembro. Ficar com o CSV.
+- **Visto daqui em 09/12/2026:** página 200; lista `lista_pmc_20261109_111901662.xlsx` 200, 12,8 MB, sem
+  Last-Modified (a data da lista está só no nome do arquivo). A página às vezes dá o link sem o host; a
+  sonda completa com `https://www.gov.br`.
 
 ## ci
 
