@@ -34,7 +34,9 @@ Roda todo dia às 09:00 UTC (06:00 em Brasília). Também roda, só com build, q
 `pyproject.toml`, `uv.lock` ou o próprio workflow. Tem quatro jobs:
 
 1. **crawl:** pede a fila de cada subfila à API da ANVISA e faz commit do snapshot do dia.
-2. **cmed:** duas consultas condicionais à lista da CMED. Só faz commit quando a lista mudou.
+2. **cmed:** duas consultas condicionais à lista da CMED. Faz commit do snapshot quando a lista mudou e,
+   quando não mudou, só da hora da conferência (`verificado` no `.meta.json` do mês), que as páginas
+   mostram.
 3. **build:** monta o site a partir dos snapshots. Roda mesmo quando a coleta falhou.
 4. **deploy:** publica no Pages e, depois, confere as fontes vindas do anvisa-api e a idade da lista da
    CMED.
@@ -131,8 +133,10 @@ só remonta o site, sem fazer nenhuma requisição à ANVISA.
 ## crawl / job cmed
 
 A lista de preços da CMED muda uma vez por mês. Quando ela muda, o job cria uma Release `cmed-<data>`
-com os dois CSVs e faz commit do snapshot em `snapshots/cmed/`. Em qualquer falha deste job, o build
-segue e as páginas da CMED ficam com o mês anterior, sem aviso. O job fica vermelho de novo todo dia até
+com os dois CSVs e faz commit do snapshot em `snapshots/cmed/`; quando não muda, faz commit só de
+`verificado` no `.meta.json` do mês (commit `cmed checked <data>`). Em qualquer falha deste job, o build
+segue e as páginas da CMED ficam com o mês anterior, sem aviso além da data: o rodapé diz "arquivo
+conferido em" com a última conferência que deu certo. O job fica vermelho de novo todo dia até
 a causa ser resolvida.
 
 ### Lista da CMED encolheu

@@ -139,6 +139,8 @@ def write_dados(
     *,
     stamp: str,
     publicado_em: str,
+    fetched: str | None = None,
+    verificado: str | None = None,
     feeds: dict[str, str] | None = None,
     situacao: Situacao | None = None,
     dcb: Dcb | None = None,
@@ -146,7 +148,8 @@ def write_dados(
     """Write out/dados/{produtos.json, todos.json, substancias.json, schema.md,
     produto/<registro_produto>.json}; returns the number of products. Both index files carry
     `situacao_fonte`: the anvisa-api build the registration data came from, or null when it
-    could not be read.
+    could not be read, and the times of the download (`fetched`) and of the last check of the
+    ANVISA files (`verificado`).
     `substancias.json` has the official names of this list's substâncias, apart because they
     are under another license; `fonte` is null when they could not be read."""
     registros = situacao.registros if situacao else None
@@ -157,14 +160,16 @@ def write_dados(
     for p in lista:
         (pasta / f"{p['registro_produto']}.json").write_text(_compact(p), encoding="utf-8")
     idx = indice(lista, stamp=stamp, publicado_em=publicado_em)
+    quando = {"fetched": fetched, "verificado": verificado}
     (pasta.parent / "produtos.json").write_text(
-        _compact({"schema_version": SCHEMA_VERSION, **idx, "situacao_fonte": fonte}),
+        _compact({"schema_version": SCHEMA_VERSION, **idx, **quando, "situacao_fonte": fonte}),
         encoding="utf-8",
     )
     todos = {
         "schema_version": SCHEMA_VERSION,
         "stamp": stamp,
         "publicado_em": publicado_em,
+        **quando,
         "situacao_fonte": fonte,
         "produtos": lista,
     }

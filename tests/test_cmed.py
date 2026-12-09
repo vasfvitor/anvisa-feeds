@@ -8,7 +8,7 @@ import io
 import json
 import lzma
 import re
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -16,8 +16,10 @@ import httpx
 import pytest
 from anvisa.dados import cmed as reader
 from anvisa.dados.fetch import http_client
+from typer.testing import CliRunner
 
-from anvisa_feeds import cmed, cmed_site
+from anvisa_feeds import cli, cmed, cmed_site
+from anvisa_feeds.crawl import BRT
 from anvisa_feeds.crawl import crawl as crawl_filas
 from anvisa_feeds.diff import diff_keyed, summary_keyed
 from anvisa_feeds.feeds import build_site
@@ -200,6 +202,62 @@ def site_with_months(dados, client, tmp_path, months: int) -> tuple[Path, Path, 
     return snapshots, site, result
 
 
+def test_an_unchanged_run_records_the_check_and_keeps_the_download(
+    dados, client, tmp_path, monkeypatch
+):
+    snapshots, site = tmp_path / "snapshots", tmp_path / "site"
+    crawl_filas(client, snapshots, day=date(2026, 9, 6), areas=[8], log=lambda s: None)
+    out, raw = snapshots / "cmed", tmp_path / "raw"
+    baixado = datetime(2026, 10, 9, 15, 0, tzinfo=BRT)
+    monkeypatch.setattr(cmed, "now", lambda: baixado)
+    first = snapshot_month(dados, out, raw)
+    assert first and first["fetched"] == first["verificado"] == baixado.isoformat()
+
+    # a later run: both files answer 304; crawl-cmed prints the check and records it
+    conferido = datetime(2026, 11, 25, 6, 2, tzinfo=BRT)
+    monkeypatch.setattr(cmed, "now", lambda: conferido)
+    monkeypatch.setattr(cli, "crawl_cmed", lambda *a, **k: cmed.crawl(*a, http=dados.client(), **k))
+    res = CliRunner().invoke(
+        cli.app, ["crawl-cmed", "--snapshots", str(out), "--raw-dir", str(raw)]
+    )
+    assert res.exit_code == 0, res.output
+    printed = json.loads(res.stdout.strip().splitlines()[-1])
+    assert printed == {"unchanged": True, "verificado": conferido.isoformat()}
+    meta = cmed.load_meta(out, "20261009")
+    assert meta["verificado"] == conferido.isoformat()
+    assert meta == {**first, "verificado": conferido.isoformat()}  # fetched and the rest kept
+    assert cmed.stamps(out) == ["20261009"]
+
+    build_site(snapshots, site, base_url="https://x.test/f", base_tag="x.test,2026:f")
+    index = (site / "cmed" / "index.html").read_text(encoding="utf-8")
+    assert (
+        "<p>Lista no arquivo da ANVISA de 09/10/2026 (23 apresentações): arquivo conferido em "
+        "25/11/2026; baixado em 09/10/2026, quando mudou.</p>"
+    ) in index
+    site_meta = json.loads((site / "meta.json").read_text(encoding="utf-8"))["cmed"]
+    assert site_meta["verificado"] == conferido.isoformat()
+    assert site_meta["fetched"] == baixado.isoformat()
+    for nome in ("produtos.json", "todos.json"):
+        dados_json = json.loads((site / "cmed" / "dados" / nome).read_text(encoding="utf-8"))
+        assert dados_json["verificado"] == conferido.isoformat()
+        assert dados_json["fetched"] == baixado.isoformat()
+
+
+def test_a_meta_without_verificado_reads_as_checked_when_downloaded(dados, client, tmp_path):
+    """Snapshots from before `verificado`: the download was their last check."""
+    snapshots, site = tmp_path / "snapshots", tmp_path / "site"
+    crawl_filas(client, snapshots, day=date(2026, 9, 6), areas=[8], log=lambda s: None)
+    meta = snapshot_month(dados, snapshots / "cmed", tmp_path / "raw")
+    assert meta
+    del meta["verificado"]
+    (snapshots / "cmed" / "20261009.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    build_site(snapshots, site, base_url="https://x.test/f", base_tag="x.test,2026:f")
+    assert (
+        json.loads((site / "meta.json").read_text(encoding="utf-8"))["cmed"]["verificado"]
+        == meta["fetched"]
+    )
+
+
 def test_build_without_cmed_snapshots_is_the_fila_site(client, tmp_path):
     snapshots, site = tmp_path / "snapshots", tmp_path / "site"
     crawl_filas(client, snapshots, day=date(2026, 9, 6), areas=[8], log=lambda s: None)
@@ -251,8 +309,8 @@ def test_first_month_builds_feeds_without_a_diff(dados, client, tmp_path):
     assert "a primeira lista guardada" in index and "releases/tag/cmed-20261009" in index
     assert "sem mudanças" not in index and "sem mudanças" not in page
     assert "<h2>Mudanças</h2><p>a primeira lista guardada aqui, sem comparação</p>" in page
-    # the footer dates the list by the ANVISA file and says when it was downloaded
-    assert "<p>Lista no arquivo da ANVISA de 09/10/2026 (23 apresentações), baixada em " in index
+    # the footer dates the list by the ANVISA file and says when it was checked and downloaded
+    assert "<p>Lista no arquivo da ANVISA de 09/10/2026 (23 apresentações): arquivo " in index
     assert "Última lista" not in index and "a cada mês" not in index
     start = index.index('<script type="application/ld+json">') + len(
         '<script type="application/ld+json">'

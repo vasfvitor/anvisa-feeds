@@ -127,7 +127,8 @@ jobs:
 
   cmed:
     # CMED's price list changes once a month: two conditional GETs a day (no credentials) and,
-    # when the files changed, a snapshot commit plus a Release that keeps the month's raw files
+    # when the files changed, a snapshot commit plus a Release that keeps the month's raw files;
+    # when they did not, a commit of the latest meta's `verificado` (the check's time, on the pages)
     needs: crawl
     if: ${{ always() && github.event_name != 'push' && !inputs.build_only && needs.crawl.result != 'cancelled' }}
     runs-on: ubuntu-latest
@@ -172,14 +173,19 @@ jobs:
           else
             gh release create "cmed-$STAMP" raw/cmed/*.csv --title "CMED $STAMP" --notes "$notes"
           fi
-      - name: Commit and push the snapshot
-        if: steps.cmed.outputs.changed == 'true'
+      # also on an unchanged run: crawl-cmed then rewrote only `verificado` in the latest
+      # snapshots/cmed/<stamp>.meta.json, which the build (checking out main) puts on the pages
+      - name: Commit and push the snapshot or the check's time
+        env:
+          CHANGED: ${{ steps.cmed.outputs.changed }}
+          STAMP: ${{ steps.cmed.outputs.stamp }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add snapshots/cmed
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
-          git commit -m "cmed ${{ steps.cmed.outputs.stamp }}"
+          if [ "$CHANGED" = true ]; then msg="cmed $STAMP"; else msg="cmed checked $(date -u +%F)"; fi
+          git commit -m "$msg"
           git push || (git pull --rebase origin main && git push) \
                    || (sleep 30 && git pull --rebase origin main && git push)
 

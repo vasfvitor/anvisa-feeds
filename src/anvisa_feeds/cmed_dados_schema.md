@@ -17,10 +17,15 @@ de novembro de 2026 não têm a chave.
 
 ## `produtos.json`
 
-`{stamp, publicado_em, situacao_fonte, produtos: [...]}`. `publicado_em` é o Last-Modified do arquivo
-de PMC da lista em dados.anvisa.gov.br, no horário de Brasília (`DD/MM/AAAA HH:MM:SS`): a data do arquivo
-da ANVISA, não uma data de publicação da CMED, que os arquivos não trazem. `stamp` é o dia desse
-Last-Modified (`AAAAMMDD`) e nomeia a lista aqui. `situacao_fonte` é o build dos dados abertos da ANVISA de
+`{stamp, publicado_em, fetched, verificado, situacao_fonte, produtos: [...]}`. `publicado_em` é o
+Last-Modified do arquivo de PMC da lista em dados.anvisa.gov.br, no horário de Brasília
+(`DD/MM/AAAA HH:MM:SS`): a data do arquivo da ANVISA, não uma data de publicação da CMED, que os
+arquivos não trazem. `stamp` é o dia desse Last-Modified (`AAAAMMDD`) e nomeia a lista aqui.
+`fetched` é quando a coleta deste repositório baixou esta lista, o que só acontece quando os arquivos
+da ANVISA mudam; `verificado` é a última vez que a coleta conferiu esses arquivos (pelo ETag) e os achou
+iguais, ou os baixou: até essa data, sabe-se que o arquivo da ANVISA ainda trazia esta lista. Os dois em ISO 8601 com o fuso de Brasília
+(`2026-11-25T06:02:11.123456-03:00`); são `null` só quando o build não os recebeu. Os arquivos de antes
+de dezembro de 2026 não têm as duas chaves. `situacao_fonte` é o build dos dados abertos da ANVISA de
 onde vieram `situacao` e `medidas` (`{build_id, built_at}`), ou `null` quando aquela fonte não pôde ser
 lida neste build: nesse caso os produtos vêm sem `situacao` e `medidas`, e isso quer dizer "não
 conferido", não "nada a informar". Cada item:
@@ -66,7 +71,8 @@ build; então não há como dizer nada sobre o registro.
 
 ## `todos.json`
 
-`{stamp, publicado_em, situacao_fonte, produtos: [...]}` (os três primeiros como no índice), em que
+`{stamp, publicado_em, fetched, verificado, situacao_fonte, produtos: [...]}` (os cinco primeiros como
+no índice), em que
 cada item é exatamente o conteúdo do
 `produto/<registro_produto>.json` correspondente, na ordem do índice. É para quem precisa de tudo de
 uma vez (cerca de 13 MB, menos de 3 MB comprimido na entrega); para um remédio só, use o arquivo

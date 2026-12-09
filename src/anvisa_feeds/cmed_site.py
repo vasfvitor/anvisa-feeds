@@ -397,10 +397,13 @@ def build_cmed(
     if not history:
         history = [(latest_stamp, [])]  # the first list ever: no diff yet
     meta = metas[latest_stamp]
-    fetched = datetime.fromisoformat(meta["fetched"]).strftime("%d/%m/%Y %H:%M")
+    # the last check of the ANVISA files (a 304 too) and the download, which happens only when
+    # they changed; a meta from before `verificado` existed was last checked when downloaded
+    verificado = meta.get("verificado") or meta["fetched"]
     stamp_text = (
-        f"{lista(latest_stamp, inicio=True)} ({n(meta['rows'])} apresentações), baixada em "
-        f"{fetched} (horário de Brasília)."
+        f"{lista(latest_stamp, inicio=True)} ({n(meta['rows'])} apresentações): arquivo "
+        f"conferido em {feeds.data_br(datetime.fromisoformat(verificado))}; baixado em "
+        f"{feeds.data_br(datetime.fromisoformat(meta['fetched']))}, quando mudou."
     )
     org = {"@type": "Organization", "name": "anvisa-feeds", "url": feeds.REPO_URL}
     pages: list[tuple[str, str]] = []
@@ -809,6 +812,8 @@ def build_cmed(
         latest,
         stamp=latest_stamp,
         publicado_em=meta["publicado_em"],
+        fetched=meta["fetched"],
+        verificado=verificado,
         feeds={n: f"{base_url}/cmed/substancia/{s}.xml" for n, s in subst_slug.items()},
         situacao=situacao,
         dcb=dcb,
@@ -818,6 +823,7 @@ def build_cmed(
         "stamp": latest_stamp,
         "publicado_em": meta["publicado_em"],
         "fetched": meta["fetched"],
+        "verificado": verificado,
         "rows": meta["rows"],
         "substancias": len(subst_names),
         "laboratorios": len(lab_name),

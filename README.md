@@ -69,12 +69,19 @@ anything else. It works like the filas, with a month instead of a day:
    Parquet of [anvisa-api](https://github.com/vasfvitor/anvisa-api)), and the month is written
    to `snapshots/cmed/<stamp>.jsonl.xz` plus `<stamp>.meta.json`, the stamp being the files'
    Last-Modified day. The raw CSVs go to the GitHub Release `cmed-<stamp>`, not to git.
+   The meta keeps `fetched`, the download, and `verificado`, the last check of the files: when
+   both answer 304, `crawl-cmed` rewrites only `verificado` in the latest meta, prints
+   `{"unchanged": true, "verificado": ...}`, and the job commits that file.
 2. `build` diffs consecutive months (`diff_keyed`: entered, left, changed with the fields
    that differ) and writes `site/cmed/`: `index.html` (the month's biggest PF moves, entries
    and exits, every substância and laboratório), `geral.xml`, `substancia/<slug>.{xml,html,json}`
    and `laboratorio/<cnpj>.{xml,html,json}`, `cmed.opml` and `feed.xsl`. Prices on the pages
    are PF, PMC and PMVG at ICMS 0 %; the JSON carries a short subset of columns, the Parquet
-   all 102. Without CMED snapshots the build is the fila site alone.
+   all 102. Without CMED snapshots the build is the fila site alone. The footer of the CMED
+   pages gives both times ("arquivo conferido em …; baixado em …, quando mudou"), and the root
+   `meta.json` carries them in its `cmed` block (`fetched`, `verificado`, next to `stamp`,
+   `publicado_em`, `rows` and the rest), as do `cmed/dados/produtos.json` and `todos.json`
+   (`cmed_dados_schema.md`).
 
 Prices are adjusted once a year: Lei 10.742/2003, art. 4º, § 7º ("Os ajustes de preços
 ocorrerão anualmente"). The CMED index says so with a link to the law and the day it was checked

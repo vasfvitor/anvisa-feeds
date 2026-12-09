@@ -10,7 +10,7 @@ from pathlib import Path
 import typer
 from anvisa.cli import handle_errors, make_client
 
-from .cmed import MIN_ROWS_RATIO
+from .cmed import MIN_ROWS_RATIO, latest_meta
 from .cmed import crawl as crawl_cmed
 from .crawl import crawl
 from .feeds import build_site
@@ -101,11 +101,15 @@ def crawl_cmed_cmd(
     ),
 ) -> None:
     """Fetch CMED's price list when it changed (two conditional GETs, no credentials) and
-    write the month's snapshot. Prints the meta, or {"unchanged": true}."""
+    write the month's snapshot. Prints the meta, or {"unchanged": true, "verificado": ...}
+    with the time of this check, which is also recorded in the latest month's meta."""
     meta = crawl_cmed(
         snapshots,
         raw_dir=raw_dir,
         log=lambda s: typer.echo(s, err=True),
         min_rows_ratio=min_rows_ratio,
     )
-    typer.echo(json.dumps(meta if meta else {"unchanged": True}, ensure_ascii=False))
+    if meta is None:
+        latest = latest_meta(snapshots)
+        meta = {"unchanged": True, "verificado": latest["verificado"] if latest else None}
+    typer.echo(json.dumps(meta, ensure_ascii=False))

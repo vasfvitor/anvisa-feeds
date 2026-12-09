@@ -11,6 +11,8 @@ which only read `snapshots/*.jsonl.gz`):
     YYYYMMDD.jsonl.xz    line 1 {"columns": [...]}, then one JSON array per presentation
                          (GGREM), the merged row of anvisa.dados.cmed in that column order
     YYYYMMDD.meta.json   the files' ETag, Last-Modified, size and hash; row counts; fetch time
+                         (`fetched`) and the time of the last check that found these files
+                         unchanged (`verificado`, rewritten on each 304 run)
 
 The stamp is the day of the PMC file's Last-Modified, in Brasília. Arrays under xz: a month is
 about 3 MB (26,635 rows of 102 columns), against 10 MB as gzipped objects.
@@ -68,8 +70,9 @@ def crawl(
 ) -> dict | None:
     """Fetch the two files when either changed since the latest snapshot (conditional on
     the recorded ETags), write the month's snapshot and meta, keep the raw files in
-    `raw_dir`. None when both answered 304: nothing new this month. Exits without writing
-    when the new month has fewer than `min_rows_ratio` of the previous month's rows."""
+    `raw_dir`. None when both answered 304: nothing new this month, and the check's time goes
+    into the latest meta as `verificado` (`fetched` is kept). Exits without writing when the
+    new month has fewer than `min_rows_ratio` of the previous month's rows."""
     out, raw_dir = Path(out), Path(raw_dir)
     out.mkdir(parents=True, exist_ok=True)
     raw_dir.mkdir(parents=True, exist_ok=True)
@@ -93,6 +96,9 @@ def crawl(
             if fetched[kind] is None:
                 log(f"  not modified (etag {before.get('etag')})")
         if all(s is None for s in fetched.values()):
+            assert previous is not None  # a 304 answers a conditional GET only
+            previous["verificado"] = now().isoformat()
+            dump_json(out / f"{previous['stamp']}.meta.json", previous, indent=2)
             return None
         for kind, file in reader.FILES.items():  # the pair is one cut: refetch the 304 one
             if fetched[kind] is None:
@@ -119,10 +125,12 @@ def crawl(
         fh.write(json.dumps({"columns": columns}) + "\n")
         for row in rows:
             fh.write(json.dumps([row[c] for c in columns], ensure_ascii=False) + "\n")
+    fetched_at = now().isoformat()
     meta = {
         "stamp": stamp,
         "publicado_em": publicado_em,
-        "fetched": now().isoformat(),
+        "fetched": fetched_at,
+        "verificado": fetched_at,
         "rows": stats.rows,
         "only_pmc": stats.only_pmc,
         "only_pmvg": stats.only_pmvg,
