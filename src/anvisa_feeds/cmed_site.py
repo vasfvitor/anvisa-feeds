@@ -33,13 +33,18 @@ PROVENANCE = (
     f'Dados da CMED/ANVISA (a <a href="{SOURCE_URL}">lista mensal de preços</a>, nos arquivos '
     f'abertos de <a href="{DATA_URL}">dados.anvisa.gov.br</a>): os preços como a ANVISA publica; '
     "o que entrou, saiu e mudou entre uma lista e a anterior, a variação percentual dos preços "
-    "e as maiores altas e baixas de PF são calculados aqui. "
-    "Preços máximos, não preços praticados; não substitui a lista oficial."
+    "e as maiores altas e baixas de PF são calculados aqui. Não substitui a lista oficial."
 )
+# CMED and ICMS spelled out the first time a page uses them: CMED in the index's lead and in
+# CMED_LINHA on the other pages, ICMS in SIGLAS (which comes before every price on both)
+CMED_EXTENSO = "Câmara de Regulação do Mercado de Medicamentos (CMED)"
+CMED_LINHA = f"A {CMED_EXTENSO} fixa o preço máximo de cada apresentação."
 # the three prices, spelled out once on every page that shows them
 SIGLAS = (
     "PF é o preço fábrica, o teto do laboratório; PMC, o preço máximo ao consumidor, o teto na "
-    "farmácia; PMVG, o preço máximo de venda ao governo."
+    "farmácia; PMVG, o preço máximo de venda ao governo. A lista dá cada preço em várias "
+    "alíquotas do ICMS (Imposto sobre Circulação de Mercadorias e Serviços), e a que vale "
+    "depende do estado; as tabelas daqui mostram a de 0 %."
 )
 # A fact the data cannot give: one entry, with the law that states it and the day that law was
 # read (planalto.gov.br, art. 4º, § 7º: "Os ajustes de preços ocorrerão anualmente."). The law
@@ -501,7 +506,7 @@ def build_cmed(
             if anterior[newest_stamp]
             else "Mudanças"
         )
-        body = warn + f"<p>{SIGLAS}</p><h2>{comparado}</h2>"
+        body = warn + f"<p>{CMED_LINHA} {SIGLAS}</p><h2>{comparado}</h2>"
         content = page_tables(entries[0]["content"])
         table_block = ""
         if count >= FILTER_MIN_ROWS and PAGE_TABLE in content:
@@ -625,8 +630,8 @@ def build_cmed(
     )
     lines = [
         warn,
-        f'<p class="lead">A <strong>lista mensal de preços máximos de medicamentos da '
-        f"CMED</strong>, "
+        f'<p class="lead">A <strong>lista mensal de preços máximos de medicamentos</strong> da '
+        f"{CMED_EXTENSO}, "
         f"{n(meta['rows'])} apresentações de {n(len(subst_names))} substâncias e {len(by_lab)} "
         f"laboratórios, "
         "comparada com a lista anterior. "
@@ -636,8 +641,8 @@ def build_cmed(
         f'<div class="box">{SIGLAS} {ajuste_anual()}</div>',
         '<div class="box"><strong>Como acompanhar.</strong> Abra a substância (o princípio ativo) '
         "ou o "
-        "laboratório abaixo: a página lista as apresentações com PF, PMC e PMVG à alíquota 0 % e o "
-        "que "
+        "laboratório abaixo: a página lista as apresentações com PF, PMC e PMVG à alíquota 0 % "
+        "de ICMS e o que "
         "mudou na última lista. Para receber as mudanças, copie o endereço do <em>feed</em> e cole "
         "no seu "
         'leitor. Tudo de uma vez: o <a href="geral.xml">feed geral</a> ou o <a '
@@ -652,7 +657,7 @@ def build_cmed(
     if moves:
         lines.append(f"<h2>Maiores altas de PF: {comparado}</h2>")
         lines.append(
-            f"<p>Variação do PF à alíquota 0 % entre as duas listas, calculada "
+            f"<p>Variação do PF à alíquota 0 % de ICMS entre as duas listas, calculada "
             f"aqui: (PF novo − PF anterior) ÷ PF anterior. As {TOP_MOVES} maiores altas e as "
             f"{TOP_MOVES} maiores baixas entre as apresentações que têm PF nas duas.</p>"
         )
@@ -700,8 +705,7 @@ def build_cmed(
         "<h3>De onde vêm os preços?</h3>",
         f'<p>Da lista que a CMED publica em <a href="{SOURCE_URL}">gov.br</a>, nos dois arquivos '
         f"abertos "
-        "(PMC e PMVG) que a ANVISA republica. São os preços máximos; o preço praticado é menor ou "
-        "igual.</p>",
+        "(PMC e PMVG) que a ANVISA republica.</p>",
         "<h3>O que é “mudou”?</h3>",
         "<p>Qualquer campo da apresentação diferente entre a lista deste mês e a do mês anterior: "
         "preço em "

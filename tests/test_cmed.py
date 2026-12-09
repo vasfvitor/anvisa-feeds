@@ -370,12 +370,26 @@ def test_prices_are_spelled_out_and_the_yearly_adjustment_cites_the_law(dados, c
     _, site, _ = site_with_months(dados, client, tmp_path, 2)
     index = (site / "cmed" / "index.html").read_text(encoding="utf-8")
     lab = (site / "cmed" / "laboratorio" / "18459628000115.html").read_text(encoding="utf-8")
+    filas = (site / "index.html").read_text(encoding="utf-8").split("<main")[1].split("</h1>")[1]
+    extenso = cmed_site.CMED_EXTENSO
+    # the fila index's lead spells CMED out too
+    assert filas.index("CMED") == filas.index(extenso) + len(extenso) - len("CMED)")
     for page in (index, lab):
         main = page.split("<main")[1]
         # each page spells PF, PMC and PMVG out before it first uses them, and only once
         first = re.search(r"\b(PF|PMC|PMVG)\b", main).start()
         assert main.index(cmed_site.SIGLAS) == first
         assert main.count("preço fábrica") == 1
+        # CMED and ICMS too: spelled out once, where the text first uses them (the h1 and the
+        # crumbs before it are names, not text)
+        text = main.split("</h1>", 1)[1]
+        assert text.count(extenso) == 1
+        assert text.index("CMED") == text.index(extenso) + len(extenso) - len("CMED)")
+        assert text.count("Imposto sobre Circulação de Mercadorias e Serviços") == 1
+        assert text.index("ICMS") == text.index("ICMS (Imposto sobre Circulação")
+    # "preços máximos" once in the index's text (the lead), not again in the FAQ or the footer
+    assert index.split("<main")[1].split("</main>")[0].lower().count("preços máximos") == 1
+    assert "preços máximos" not in index.split("<footer")[1].lower()
     # the yearly adjustment: the law, linked, with the day it was checked; no month promised
     lei = cmed_site.AJUSTE_ANUAL
     assert (

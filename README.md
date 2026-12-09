@@ -7,8 +7,10 @@ filter on your process number; no accounts, no notifications service, no server.
 to every queue at once, import `feeds.opml` into your reader.
 
 Built on the [`anvisa`](https://pypi.org/project/anvisa/) client for ANVISA's official
-Consultas Externas API. Data is ANVISA's, reproduced without alteration, and stamped with the
-time of the last successful fetch. It does not replace the official consulta.
+Consultas Externas API. The data is ANVISA's: the filas are taken from that API and stored here
+as one snapshot per day, the CMED price list from ANVISA's open-data files as one snapshot per
+month. What entered, left or changed between two snapshots is computed here, and every page
+carries the time of the last successful fetch. It does not replace the official consulta.
 
 ## How it works
 

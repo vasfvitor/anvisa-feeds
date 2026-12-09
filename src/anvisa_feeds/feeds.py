@@ -721,7 +721,7 @@ def build_site(
     with CMED snapshots in `cmed_snapshots` (default `snapshots/cmed`) the site/cmed/ pages.
     `situacao` (situacao.carregar) and `dcb` (situacao.carregar_dcb) are passed on to the CMED
     data for the portal."""
-    from .cmed_site import build_cmed  # imports this module: resolved at call time
+    from .cmed_site import CMED_EXTENSO, build_cmed  # imports this module: resolved at call time
 
     all_days = snapshot_days(snapshots)
     window = all_days[-(days + 1) :]
@@ -990,7 +990,7 @@ def build_site(
     if cmed:
         lines.append(
             '<p class="lead">Também aqui: os <a href="cmed/index.html">preços máximos de '
-            "medicamentos da CMED</a>, a lista mensal em feeds por substância e por "
+            f"medicamentos da {CMED_EXTENSO}</a>, a lista mensal em feeds por substância e por "
             f"laboratório; a mais recente é a lista no arquivo da ANVISA de "
             f"{cmed['publicado_em'][:10]}.</p>"
         )
