@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-22",
+  "started": "2026-12-22T13:28:35.939554-03:00",
+  "finished": "2026-12-22T13:33:45.656021-03:00",
+  "seconds": 310,
+  "catalog_refreshed": false,
+  "requests": 318,
+  "rows": 11310,
+  "subfilas_total": 318,
+  "subfilas_crawled": 318,
+  "failed": []
+}
