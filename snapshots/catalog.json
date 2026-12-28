@@ -127,7 +127,7 @@
     },
     "296": {
       "area": 2,
-      "descricao": "REGISTROS"
+      "descricao": "_REGISTROS"
     },
     "297": {
       "area": 2,
@@ -460,7 +460,7 @@
     },
     "1261": {
       "area": 7,
-      "descricao": " Concessão - Farmácias e Drogarias (AFE/AE)",
+      "descricao": "Concessão - Farmácias e Drogarias (AFE/AE)",
       "grupo": 662
     },
     "1262": {
@@ -1285,7 +1285,7 @@
     },
     "4091": {
       "area": 1,
-      "descricao": "PRODUTOS BIOLÓGICOS - REGISTRO (IN 289/24) ",
+      "descricao": "PRODUTOS BIOLÓGICOS - REGISTRO (IN 289/2024)",
       "grupo": 1365
     },
     "41": {
@@ -1342,11 +1342,6 @@
       "area": 2,
       "descricao": "Solicitar Inclusão de nova forma física",
       "grupo": 1448
-    },
-    "481": {
-      "area": 9,
-      "descricao": "Produtos Simplificados - SIPTOX",
-      "grupo": 263
     },
     "5": {
       "area": 1,
